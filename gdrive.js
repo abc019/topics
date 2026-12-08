@@ -1,6 +1,6 @@
 // 구글 드라이브 연동 모듈 (기존 app.js 수정 없이 동작하도록 분리)
 const GDRIVE_CONFIG = {
-  clientId: 'YOUR_GOOGLE_CLIENT_ID', // 예: '1234567890-xxxx.apps.googleusercontent.com'
+  clientId: '1068338595996-ru51r5j8fa5uts61chcpch8sg2lr5bn7.apps.googleusercontent.com', // 예: '1234567890-xxxx.apps.googleusercontent.com'
   scope: 'https://www.googleapis.com/auth/drive.file',
   fileName: 'my-pastel-note-data.json'
 };
