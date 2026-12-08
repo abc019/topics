@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>봉사 도우미</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div class="app-container">
@@ -13,6 +14,12 @@
       <button id="back-btn" class="back-btn hidden" onclick="goBack()">← 뒤로</button>
       <h1 id="page-title">나의 기록장</h1>
     </header>
+    <div id="gdrive-bar" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:16px; padding:8px 12px; background:#f8fafc; border-radius:10px; font-size:0.82rem;">
+  <span id="gdrive-status" style="color:#64748b;">로컬 저장 중</span>
+  <button id="gdrive-connect-btn" type="button" onclick="connectGoogleDrive()" style="padding:5px 10px; border:none; border-radius:8px; background:#e0f2fe; color:#0369a1; font-weight:600; cursor:pointer;">
+    구글 드라이브 연결
+  </button>
+</div>
 
     <!-- [1단계 화면] 메인 대분류 메뉴 -->
     <main id="view-home" class="view active">
@@ -72,5 +79,6 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="gdrive.js"></script>
 </body>
 </html>
