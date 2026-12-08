@@ -17,6 +17,9 @@ let currentState = {
 // 데이터 저장 헬퍼 함수
 function saveData() {
   localStorage.setItem('myPastelNoteApp', JSON.stringify(appData));
+  if (window.syncToGoogleDrive) {
+    window.syncToGoogleDrive();
+  }
 }
 
 // 화면 전환 렌더링 함수
