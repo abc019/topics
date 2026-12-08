@@ -1,0 +1,296 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  background-color: #f8f9fa;
+  color: #333;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.app-container {
+  width: 100%;
+  max-width: 540px;
+  background-color: #ffffff;
+  min-height: 100vh;
+  padding: 24px 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+}
+
+/* 헤더 */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.app-header h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.back-btn {
+  position: absolute;
+  left: 0;
+  background: none;
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #666;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.back-btn:hover {
+  background-color: #f1f3f5;
+}
+
+/* 화면 전환 제어 */
+.view {
+  display: none;
+  animation: fadeIn 0.25s ease-in-out;
+}
+
+.view.active {
+  display: block;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.subtitle {
+  text-align: center;
+  color: #7f8c8d;
+  margin-bottom: 24px;
+  font-size: 0.95rem;
+}
+
+/* 1단계: 메인 파스텔 버튼 */
+.main-menu-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pastel-btn {
+  width: 100%;
+  padding: 32px 20px;
+  border: none;
+  border-radius: 20px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.pastel-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+}
+
+.btn-scripture {
+  background-color: #FFE5EC; /* 파스텔 핑크 */
+  color: #7A2E43;
+}
+
+.btn-topic {
+  background-color: #E0F4FF; /* 파스텔 블루 */
+  color: #255873;
+}
+
+.btn-question {
+  background-color: #E8F8E5; /* 파스텔 민트/그린 */
+  color: #2E6334;
+}
+
+/* 2단계: 소분류 생성 입력창 & 버튼 목록 */
+.input-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+input[type="text"], textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+input[type="text"]:focus, textarea:focus {
+  border-color: #94a3b8;
+}
+
+.action-btn {
+  background-color: #4A5568;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.action-btn:hover {
+  background-color: #2D3748;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.sub-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sub-item-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sub-btn {
+  flex: 1;
+  padding: 18px 20px;
+  background-color: #F3E8FF; /* 은은한 파스텔 라벤더 */
+  color: #4C1D95;
+  border: none;
+  border-radius: 14px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.sub-btn:hover {
+  background-color: #E9D5FF;
+}
+
+.btn-group {
+  display: flex;
+  gap: 6px;
+}
+
+.edit-btn {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit-btn:hover {
+  background: #bae6fd;
+}
+
+.edit-btn.small {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+
+.delete-btn {
+  background: #fee2e2;
+  color: #dc2626;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.delete-btn:hover {
+  background: #fecaca;
+}
+
+/* 3단계: 메모 작성 및 카드 리스트 */
+.note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background-color: #f8fafc;
+  padding: 16px;
+  border-radius: 16px;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid #edf2f7;
+  margin: 24px 0;
+}
+
+.note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.note-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+}
+
+.note-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.note-card-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #1e293b;
+}
+
+.note-card-content {
+  font-size: 0.95rem;
+  color: #475569;
+  line-height: 1.6;
+  white-space: pre-wrap; /* 줄바꿈 유지 */
+}
+
+.empty-msg {
+  text-align: center;
+  color: #94a3b8;
+  padding: 30px 0;
+  font-size: 0.9rem;
+}
