@@ -294,3 +294,43 @@ textarea {
   padding: 30px 0;
   font-size: 0.9rem;
 }
+/* 길게 눌러 순서 변경 */
+.reorder-hint {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  background-color: #f8fafc;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+}
+
+.reorderable-item {
+  -webkit-touch-callout: none;
+}
+
+.long-press-ready {
+  transform: scale(1.02);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+  z-index: 20;
+  position: relative;
+  outline: 2px solid #6366f1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.drag-target-above {
+  border-top: 3px solid #6366f1;
+}
+
+.drag-target-below {
+  border-bottom: 3px solid #6366f1;
+}
+
+body.is-reordering-active {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
