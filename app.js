@@ -214,7 +214,7 @@ function renderSubCategories() {
 
   listEl.innerHTML = hintHtml + items.map((item, idx) => `
     <div class="sub-item-wrapper reorderable-item" data-reorder-type="sub" data-index="${idx}">
-      <button type="button" class="sub-btn" onclick="openSubCategory(${item.id}, '${item.name.replace(/'/g, "\\'")}')">
+      <button type="button" class="sub-btn" data-sub-id="${item.id}" data-sub-name="${escapeAttr(item.name)}">
         ${escapeHtml(item.name)} <span style="font-size:0.85rem; opacity:0.7;">(${item.notes.length})</span>
       </button>
       <div class="btn-group">
@@ -224,7 +224,23 @@ function renderSubCategories() {
     </div>
   `).join('');
 
+  bindSubCategoryClicks(listEl);
   bindLongPressEvents(listEl, 'sub');
+}
+
+function bindSubCategoryClicks(containerEl) {
+  containerEl.querySelectorAll('.sub-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      if (suppressNextClick || activeDrag) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const subId = Number(btn.dataset.subId);
+      const subName = btn.dataset.subName || '';
+      openSubCategory(subId, subName);
+    });
+  });
 }
 
 // [3단계 기능] 한 개씩 메모 저장 (새 기록이 맨 위로 추가됨)
@@ -355,7 +371,7 @@ function clearDropIndicators() {
 }
 
 function beginPressCandidate(e, itemEl, type) {
-  if (e.target.closest('button')) return;
+  if (e.target.closest('.edit-btn, .delete-btn')) return;
 
   const fromIndex = Number(itemEl.dataset.index);
   if (Number.isNaN(fromIndex)) return;
@@ -535,6 +551,7 @@ function handleActiveDragEnd(e) {
     suppressNextClick = false;
   }, 80);
 }
+
 function applyReorder(type, fromIndex, toIndex) {
   if (type === 'sub') {
     const list = appData[currentState.categoryKey];
@@ -568,6 +585,16 @@ function escapeHtml(str) {
     '"': '&quot;',
     "'": '&#39;'
   }[m]));
+}
+
+function escapeAttr(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 // 앱 시작 시 초기 화면 렌더링
