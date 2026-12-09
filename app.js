@@ -14,6 +14,55 @@ let currentState = {
   subName: ''           // 선택된 소분류 버튼 이름
 };
 
+// 길게 누르기 순서 변경 상태
+const LONG_PRESS_MS = 350;
+let longPressTimer = null;
+let pointerStartX = 0;
+let pointerStartY = 0;
+let activeDrag = null; // { type: 'sub' | 'note', fromIndex: number, currentIndex: number, sourceEl: HTMLElement }
+let suppressNextClick = false;
+
+// 길게 누르기 드래그용 스타일 주입
+(function injectReorderStyles() {
+  if (document.getElementById('long-press-reorder-style')) return;
+  const style = document.createElement('style');
+  style.id = 'long-press-reorder-style';
+  style.textContent = `
+    .reorder-hint {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin: 0 0 10px 0;
+      padding: 6px 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px dashed #cbd5e1;
+    }
+    .long-press-ready {
+      transform: scale(1.02);
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16) !important;
+      z-index: 20;
+      position: relative;
+      outline: 2px solid #6366f1;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .drag-target-above {
+      border-top: 3px solid #6366f1 !important;
+    }
+    .drag-target-below {
+      border-bottom: 3px solid #6366f1 !important;
+    }
+    body.is-reordering-active {
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
 // 데이터 저장 헬퍼 함수
 function saveData() {
   localStorage.setItem('myPastelNoteApp', JSON.stringify(appData));
@@ -24,8 +73,9 @@ function saveData() {
 
 // 화면 전환 렌더링 함수
 function renderView() {
+  cancelLongPress();
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
-  
+
   const backBtn = document.getElementById('back-btn');
   const pageTitle = document.getElementById('page-title');
 
@@ -33,13 +83,13 @@ function renderView() {
     document.getElementById('view-home').classList.add('active');
     backBtn.classList.add('hidden');
     pageTitle.textContent = '나의 봉사';
-  } 
+  }
   else if (currentState.step === 'subcategories') {
     document.getElementById('view-subcategories').classList.add('active');
     backBtn.classList.remove('hidden');
     pageTitle.textContent = currentState.categoryName;
     renderSubCategories();
-  } 
+  }
   else if (currentState.step === 'notes') {
     document.getElementById('view-notes').classList.add('active');
     backBtn.classList.remove('hidden');
@@ -54,13 +104,8 @@ function openCategory(key, name) {
   currentState.categoryKey = key;
   currentState.categoryName = name;
 
-  // 대분류에 따라 소분류 입력칸 안내 문구 변경
   const subInput = document.getElementById('new-sub-input');
-  if (key === 'scripture') {
-    subInput.placeholder = '새 항목 입력';
-  } else if (key === 'topic') {
-    subInput.placeholder = '새 항목 입력';
-  } else if (key === 'question') {
+  if (subInput) {
     subInput.placeholder = '새 항목 입력';
   }
 
@@ -69,18 +114,21 @@ function openCategory(key, name) {
 
 // 2단계 -> 3단계 이동
 function openSubCategory(subId, subName) {
+  if (suppressNextClick) {
+    suppressNextClick = false;
+    return;
+  }
   currentState.step = 'notes';
   currentState.subId = subId;
   currentState.subName = subName;
 
-  // 대분류에 따라 메모 제목 입력칸 안내 문구 변경
   const titleInput = document.getElementById('note-title-input');
-  if (currentState.categoryKey === 'scripture') {
-    titleInput.placeholder = '성구를 입력하세요 (예: 요한복음 3:16)';
-  } else if (currentState.categoryKey === 'topic') {
-    titleInput.placeholder = '제목을 입력하세요';
-  } else if (currentState.categoryKey === 'question') {
-    titleInput.placeholder = '제목을 입력하세요';
+  if (titleInput) {
+    if (currentState.categoryKey === 'scripture') {
+      titleInput.placeholder = '성구를 입력하세요 (예: 요한복음 3:16)';
+    } else {
+      titleInput.placeholder = '제목을 입력하세요';
+    }
   }
 
   renderView();
@@ -104,7 +152,7 @@ function goBack() {
 function addSubCategory() {
   const input = document.getElementById('new-sub-input');
   const name = input.value.trim();
-  
+
   if (!name) {
     alert('항목 이름을 입력해주세요!');
     return;
@@ -144,7 +192,7 @@ function editSubCategory(subId) {
 // [2단계 기능] 버튼 삭제
 function deleteSubCategory(subId) {
   if (!confirm('이 항목과 안에 기록된 메모가 모두 삭제됩니다. 삭제할까요?')) return;
-  
+
   appData[currentState.categoryKey] = appData[currentState.categoryKey].filter(item => item.id !== subId);
   saveData();
   renderSubCategories();
@@ -153,31 +201,37 @@ function deleteSubCategory(subId) {
 // [2단계 화면 그리기]
 function renderSubCategories() {
   const listEl = document.getElementById('sub-list');
-  const items = appData[currentState.categoryKey];
+  const items = appData[currentState.categoryKey] || [];
 
   if (items.length === 0) {
     listEl.innerHTML = `<p class="empty-msg">아직 생성된 항목이 없습니다.<br>위 입력칸에 이름을 적고 버튼을 만들어보세요!</p>`;
     return;
   }
 
-  listEl.innerHTML = items.map(item => `
-    <div class="sub-item-wrapper">
-      <button class="sub-btn" onclick="openSubCategory(${item.id}, '${item.name.replace(/'/g, "\\'")}')">
-        ${item.name} <span style="font-size:0.85rem; opacity:0.7;">(${item.notes.length})</span>
+  const hintHtml = items.length >= 2
+    ? `<p class="reorder-hint">💡 항목을 길게 누른 뒤 위아래로 끌어 순서를 바꿀 수 있어요.</p>`
+    : '';
+
+  listEl.innerHTML = hintHtml + items.map((item, idx) => `
+    <div class="sub-item-wrapper reorderable-item" data-reorder-type="sub" data-index="${idx}">
+      <button type="button" class="sub-btn" onclick="openSubCategory(${item.id}, '${item.name.replace(/'/g, "\\'")}')">
+        ${escapeHtml(item.name)} <span style="font-size:0.85rem; opacity:0.7;">(${item.notes.length})</span>
       </button>
       <div class="btn-group">
-        <button class="edit-btn" onclick="editSubCategory(${item.id})">수정</button>
-        <button class="delete-btn" onclick="deleteSubCategory(${item.id})">삭제</button>
+        <button type="button" class="edit-btn" onclick="editSubCategory(${item.id})">수정</button>
+        <button type="button" class="delete-btn" onclick="deleteSubCategory(${item.id})">삭제</button>
       </div>
     </div>
   `).join('');
+
+  bindLongPressEvents(listEl, 'sub');
 }
 
-// [3단계 기능] 한 개씩 메모 저장
+// [3단계 기능] 한 개씩 메모 저장 (새 기록이 맨 위로 추가됨)
 function addNote() {
   const titleInput = document.getElementById('note-title-input');
   const contentInput = document.getElementById('note-content-input');
-  
+
   const title = titleInput.value.trim();
   const content = contentInput.value.trim();
 
@@ -236,7 +290,7 @@ function editNote(noteId) {
 // [3단계 기능] 메모 삭제
 function deleteNote(noteId) {
   if (!confirm('이 기록을 삭제할까요?')) return;
-  
+
   const subCategory = appData[currentState.categoryKey].find(item => item.id === currentState.subId);
   if (!subCategory) return;
 
@@ -249,24 +303,202 @@ function deleteNote(noteId) {
 function renderNotes() {
   const listEl = document.getElementById('note-list');
   const subCategory = appData[currentState.categoryKey].find(item => item.id === currentState.subId);
-  
+
   if (!subCategory || subCategory.notes.length === 0) {
     listEl.innerHTML = `<p class="empty-msg">아직 기록된 내용이 없습니다.<br>위 칸에 제목과 내용을 입력해 첫 기록을 남겨보세요!</p>`;
     return;
   }
 
-  listEl.innerHTML = subCategory.notes.map(note => `
-    <div class="note-card">
+  const hintHtml = subCategory.notes.length >= 2
+    ? `<p class="reorder-hint">💡 기록 카드를 길게 누른 뒤 위아래로 끌어 순서를 바꿀 수 있어요.</p>`
+    : '';
+
+  listEl.innerHTML = hintHtml + subCategory.notes.map((note, idx) => `
+    <div class="note-card reorderable-item" data-reorder-type="note" data-index="${idx}">
       <div class="note-card-header">
-        <span class="note-card-title">${note.title}</span>
+        <span class="note-card-title">${escapeHtml(note.title)}</span>
         <div class="btn-group">
-          <button class="edit-btn small" onclick="editNote(${note.id})">수정</button>
-          <button class="delete-btn" style="padding: 4px 8px; font-size: 0.75rem;" onclick="deleteNote(${note.id})">삭제</button>
+          <button type="button" class="edit-btn small" onclick="editNote(${note.id})">수정</button>
+          <button type="button" class="delete-btn" style="padding: 4px 8px; font-size: 0.75rem;" onclick="deleteNote(${note.id})">삭제</button>
         </div>
       </div>
-      <div class="note-card-content">${note.content}</div>
+      <div class="note-card-content">${escapeHtml(note.content)}</div>
     </div>
   `).join('');
+
+  bindLongPressEvents(listEl, 'note');
+}
+
+// ==========================================
+// 길게 눌러 순서 변경 (터치 + 마우스 포인터 지원)
+// ==========================================
+function cancelLongPress() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+}
+
+function clearDropIndicators() {
+  document.querySelectorAll('.drag-target-above, .drag-target-below').forEach(el => {
+    el.classList.remove('drag-target-above', 'drag-target-below');
+  });
+}
+
+function bindLongPressEvents(containerEl, type) {
+  const items = containerEl.querySelectorAll(`.reorderable-item[data-reorder-type="${type}"]`);
+  items.forEach(itemEl => {
+    itemEl.addEventListener('pointerdown', (e) => {
+      // 수정/삭제 버튼이나 텍스트 선택 영역을 직접 누른 경우 제외
+      if (e.target.closest('button')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      const fromIndex = Number(itemEl.dataset.index);
+      if (Number.isNaN(fromIndex)) return;
+
+      pointerStartX = e.clientX;
+      pointerStartY = e.clientY;
+      cancelLongPress();
+
+      longPressTimer = setTimeout(() => {
+        activateLongPressDrag(type, fromIndex, itemEl);
+      }, LONG_PRESS_MS);
+    });
+
+    itemEl.addEventListener('pointermove', (e) => {
+      if (activeDrag) return;
+      if (!longPressTimer) return;
+      const moveX = Math.abs(e.clientX - pointerStartX);
+      const moveY = Math.abs(e.clientY - pointerStartY);
+      // 길게 누르기 전에 스크롤하려 움직이면 타이머 취소
+      if (moveX > 10 || moveY > 10) {
+        cancelLongPress();
+      }
+    });
+
+    itemEl.addEventListener('pointerup', () => {
+      if (!activeDrag) {
+        cancelLongPress();
+      }
+    });
+
+    itemEl.addEventListener('pointercancel', () => {
+      if (!activeDrag) {
+        cancelLongPress();
+      }
+    });
+  });
+}
+
+function activateLongPressDrag(type, fromIndex, sourceEl) {
+  longPressTimer = null;
+  suppressNextClick = true;
+
+  if (navigator.vibrate) {
+    try { navigator.vibrate(25); } catch (_) {}
+  }
+
+  document.body.classList.add('is-reordering-active');
+  sourceEl.classList.add('long-press-ready');
+
+  activeDrag = {
+    type,
+    fromIndex,
+    targetIndex: fromIndex,
+    placeAfter: false,
+    sourceEl
+  };
+
+  window.addEventListener('pointermove', handleActiveDragMove, { passive: false });
+  window.addEventListener('pointerup', handleActiveDragEnd, { once: true });
+  window.addEventListener('pointercancel', handleActiveDragEnd, { once: true });
+}
+
+function handleActiveDragMove(e) {
+  if (!activeDrag) return;
+  e.preventDefault();
+
+  clearDropIndicators();
+
+  const elUnderFinger = document.elementFromPoint(e.clientX, e.clientY);
+  const candidateEl = elUnderFinger
+    ? elUnderFinger.closest(`.reorderable-item[data-reorder-type="${activeDrag.type}"]`)
+    : null;
+
+  if (!candidateEl) return;
+
+  const candidateIdx = Number(candidateEl.dataset.index);
+  if (Number.isNaN(candidateIdx)) return;
+
+  const rect = candidateEl.getBoundingClientRect();
+  const isLowerHalf = e.clientY > rect.top + rect.height / 2;
+
+  activeDrag.targetIndex = candidateIdx;
+  activeDrag.placeAfter = isLowerHalf;
+
+  if (candidateIdx !== activeDrag.fromIndex) {
+    candidateEl.classList.add(isLowerHalf ? 'drag-target-below' : 'drag-target-above');
+  }
+}
+
+function handleActiveDragEnd() {
+  window.removeEventListener('pointermove', handleActiveDragMove);
+  clearDropIndicators();
+  document.body.classList.remove('is-reordering-active');
+
+  if (!activeDrag) return;
+
+  const { type, fromIndex, targetIndex, placeAfter, sourceEl } = activeDrag;
+  sourceEl.classList.remove('long-press-ready');
+  activeDrag = null;
+
+  let insertIndex = targetIndex + (placeAfter ? 1 : 0);
+  if (fromIndex < insertIndex) {
+    insertIndex -= 1;
+  }
+
+  if (insertIndex !== fromIndex) {
+    applyReorder(type, fromIndex, insertIndex);
+  }
+
+  setTimeout(() => {
+    suppressNextClick = false;
+  }, 50);
+}
+
+function applyReorder(type, fromIndex, toIndex) {
+  if (type === 'sub') {
+    const list = appData[currentState.categoryKey];
+    if (!Array.isArray(list) || fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length) {
+      return;
+    }
+    const [moved] = list.splice(fromIndex, 1);
+    list.splice(toIndex, 0, moved);
+    saveData();
+    renderSubCategories();
+  } else if (type === 'note') {
+    const subCategory = appData[currentState.categoryKey]?.find(item => item.id === currentState.subId);
+    if (!subCategory || !Array.isArray(subCategory.notes)) return;
+    const notes = subCategory.notes;
+    if (fromIndex < 0 || fromIndex >= notes.length || toIndex < 0 || toIndex >= notes.length) {
+      return;
+    }
+    const [moved] = notes.splice(fromIndex, 1);
+    notes.splice(toIndex, 0, moved);
+    saveData();
+    renderNotes();
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[m]));
 }
 
 // 앱 시작 시 초기 화면 렌더링
