@@ -330,13 +330,22 @@ function renderNotes() {
 }
 
 // ==========================================
-// 길게 눌러 순서 변경 (터치 + 마우스 포인터 지원)
+// 길게 눌러 순서 변경 (터치 + 마우스 동시 지원)
 // ==========================================
+let dragStartX = 0;
+let dragStartY = 0;
+let dragCandidateEl = null;
+let dragCandidateType = null;
+let dragCandidateIndex = null;
+
 function cancelLongPress() {
   if (longPressTimer) {
     clearTimeout(longPressTimer);
     longPressTimer = null;
   }
+  dragCandidateEl = null;
+  dragCandidateType = null;
+  dragCandidateIndex = null;
 }
 
 function clearDropIndicators() {
@@ -345,52 +354,85 @@ function clearDropIndicators() {
   });
 }
 
+function beginPressCandidate(e, itemEl, type) {
+  if (e.target.closest('button')) return;
+
+  const fromIndex = Number(itemEl.dataset.index);
+  if (Number.isNaN(fromIndex)) return;
+
+  const point = e.touches && e.touches[0] ? e.touches[0] : e;
+  dragStartX = point.clientX;
+  dragStartY = point.clientY;
+  dragCandidateEl = itemEl;
+  dragCandidateType = type;
+  dragCandidateIndex = fromIndex;
+
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+  }
+
+  longPressTimer = setTimeout(() => {
+    if (!dragCandidateEl) return;
+    activateLongPressDrag(dragCandidateType, dragCandidateIndex, dragCandidateEl, dragStartX, dragStartY);
+  }, LONG_PRESS_MS);
+}
+
+function movePressCandidate(e) {
+  if (activeDrag) return;
+  if (!longPressTimer || !dragCandidateEl) return;
+
+  const point = e.touches && e.touches[0] ? e.touches[0] : e;
+  const moveX = Math.abs(point.clientX - dragStartX);
+  const moveY = Math.abs(point.clientY - dragStartY);
+
+  if (moveX > 12 || moveY > 12) {
+    cancelLongPress();
+  }
+}
+
 function bindLongPressEvents(containerEl, type) {
   const items = containerEl.querySelectorAll(`.reorderable-item[data-reorder-type="${type}"]`);
   items.forEach(itemEl => {
-    itemEl.addEventListener('pointerdown', (e) => {
-      // 수정/삭제 버튼이나 텍스트 선택 영역을 직접 누른 경우 제외
-      if (e.target.closest('button')) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-      const fromIndex = Number(itemEl.dataset.index);
-      if (Number.isNaN(fromIndex)) return;
-
-      pointerStartX = e.clientX;
-      pointerStartY = e.clientY;
-      cancelLongPress();
-
-      longPressTimer = setTimeout(() => {
-        activateLongPressDrag(type, fromIndex, itemEl);
-      }, LONG_PRESS_MS);
-    });
-
-    itemEl.addEventListener('pointermove', (e) => {
-      if (activeDrag) return;
-      if (!longPressTimer) return;
-      const moveX = Math.abs(e.clientX - pointerStartX);
-      const moveY = Math.abs(e.clientY - pointerStartY);
-      // 길게 누르기 전에 스크롤하려 움직이면 타이머 취소
-      if (moveX > 10 || moveY > 10) {
-        cancelLongPress();
+    itemEl.addEventListener('contextmenu', (e) => {
+      if (!e.target.closest('button')) {
+        e.preventDefault();
       }
     });
 
-    itemEl.addEventListener('pointerup', () => {
-      if (!activeDrag) {
-        cancelLongPress();
-      }
+    // 모바일 터치
+    itemEl.addEventListener('touchstart', (e) => {
+      beginPressCandidate(e, itemEl, type);
+    }, { passive: true });
+
+    itemEl.addEventListener('touchmove', (e) => {
+      movePressCandidate(e);
+    }, { passive: true });
+
+    itemEl.addEventListener('touchend', () => {
+      if (!activeDrag) cancelLongPress();
     });
 
-    itemEl.addEventListener('pointercancel', () => {
-      if (!activeDrag) {
-        cancelLongPress();
-      }
+    itemEl.addEventListener('touchcancel', () => {
+      if (!activeDrag) cancelLongPress();
+    });
+
+    // PC 마우스
+    itemEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      beginPressCandidate(e, itemEl, type);
+    });
+
+    itemEl.addEventListener('mousemove', (e) => {
+      movePressCandidate(e);
+    });
+
+    itemEl.addEventListener('mouseup', () => {
+      if (!activeDrag) cancelLongPress();
     });
   });
 }
 
-function activateLongPressDrag(type, fromIndex, sourceEl) {
+function activateLongPressDrag(type, fromIndex, sourceEl, startX, startY) {
   longPressTimer = null;
   suppressNextClick = true;
 
@@ -406,24 +448,42 @@ function activateLongPressDrag(type, fromIndex, sourceEl) {
     fromIndex,
     targetIndex: fromIndex,
     placeAfter: false,
-    sourceEl
+    sourceEl,
+    lastX: startX,
+    lastY: startY
   };
 
-  window.addEventListener('pointermove', handleActiveDragMove, { passive: false });
-  window.addEventListener('pointerup', handleActiveDragEnd, { once: true });
-  window.addEventListener('pointercancel', handleActiveDragEnd, { once: true });
+  window.addEventListener('touchmove', handleActiveDragMove, { passive: false });
+  window.addEventListener('touchend', handleActiveDragEnd, { once: true });
+  window.addEventListener('touchcancel', handleActiveDragEnd, { once: true });
+
+  window.addEventListener('mousemove', handleActiveDragMove, { passive: false });
+  window.addEventListener('mouseup', handleActiveDragEnd, { once: true });
 }
 
 function handleActiveDragMove(e) {
   if (!activeDrag) return;
-  e.preventDefault();
+  if (e.cancelable) e.preventDefault();
 
+  const point = e.touches && e.touches[0]
+    ? e.touches[0]
+    : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e);
+
+  if (typeof point.clientX !== 'number' || typeof point.clientY !== 'number') return;
+
+  activeDrag.lastX = point.clientX;
+  activeDrag.lastY = point.clientY;
+  updateDropTargetAt(point.clientX, point.clientY);
+}
+
+function updateDropTargetAt(x, y) {
+  if (!activeDrag) return;
   clearDropIndicators();
 
-  const elUnderFinger = document.elementFromPoint(e.clientX, e.clientY);
-  const candidateEl = elUnderFinger
-    ? elUnderFinger.closest(`.reorderable-item[data-reorder-type="${activeDrag.type}"]`)
-    : null;
+  const elements = document.elementsFromPoint(x, y);
+  const candidateEl = elements
+    .map(el => el.closest(`.reorderable-item[data-reorder-type="${activeDrag.type}"]`))
+    .find(Boolean);
 
   if (!candidateEl) return;
 
@@ -431,7 +491,7 @@ function handleActiveDragMove(e) {
   if (Number.isNaN(candidateIdx)) return;
 
   const rect = candidateEl.getBoundingClientRect();
-  const isLowerHalf = e.clientY > rect.top + rect.height / 2;
+  const isLowerHalf = y > rect.top + rect.height / 2;
 
   activeDrag.targetIndex = candidateIdx;
   activeDrag.placeAfter = isLowerHalf;
@@ -441,12 +501,22 @@ function handleActiveDragMove(e) {
   }
 }
 
-function handleActiveDragEnd() {
-  window.removeEventListener('pointermove', handleActiveDragMove);
+function handleActiveDragEnd(e) {
+  window.removeEventListener('touchmove', handleActiveDragMove);
+  window.removeEventListener('mousemove', handleActiveDragMove);
   clearDropIndicators();
   document.body.classList.remove('is-reordering-active');
 
   if (!activeDrag) return;
+
+  const point = e && e.changedTouches && e.changedTouches[0]
+    ? e.changedTouches[0]
+    : (e && typeof e.clientX === 'number' && e.clientX ? e : null);
+
+  const endX = point ? point.clientX : activeDrag.lastX;
+  const endY = point ? point.clientY : activeDrag.lastY;
+  updateDropTargetAt(endX, endY);
+  clearDropIndicators();
 
   const { type, fromIndex, targetIndex, placeAfter, sourceEl } = activeDrag;
   sourceEl.classList.remove('long-press-ready');
@@ -463,9 +533,8 @@ function handleActiveDragEnd() {
 
   setTimeout(() => {
     suppressNextClick = false;
-  }, 50);
+  }, 80);
 }
-
 function applyReorder(type, fromIndex, toIndex) {
   if (type === 'sub') {
     const list = appData[currentState.categoryKey];
