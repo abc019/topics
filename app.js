@@ -145,6 +145,7 @@ function goBack() {
     currentState.categoryKey = null;
     currentState.categoryName = '';
   }
+  editingNoteId = null;
   renderView();
 }
 
@@ -272,33 +273,44 @@ function addNote() {
 }
 
 // [3단계 기능] 메모 수정
+// 현재 수정 중인 메모 ID (null이면 일반 보기 상태)
+let editingNoteId = null;
+
+// [3단계 기능] 메모 수정 모드 열기
 function editNote(noteId) {
+  editingNoteId = noteId;
+  renderNotes();
+}
+
+// [3단계 기능] 메모 수정 취소
+function cancelEditNote() {
+  editingNoteId = null;
+  renderNotes();
+}
+
+// [3단계 기능] 메모 수정 저장
+function saveEditedNote(noteId) {
   const subCategory = appData[currentState.categoryKey].find(item => item.id === currentState.subId);
   if (!subCategory) return;
 
   const targetNote = subCategory.notes.find(note => note.id === noteId);
   if (!targetNote) return;
 
-  const updatedTitle = prompt('제목을 수정하세요:', targetNote.title);
-  if (updatedTitle === null) return;
+  const titleEl = document.getElementById(`edit-note-title-${noteId}`);
+  const contentEl = document.getElementById(`edit-note-content-${noteId}`);
+  if (!titleEl || !contentEl) return;
 
-  const trimmedTitle = updatedTitle.trim();
-  if (!trimmedTitle) {
-    alert('제목은 비워둘 수 없습니다!');
-    return;
-  }
+  const trimmedTitle = titleEl.value.trim();
+  const trimmedContent = contentEl.value.trim();
 
-  const updatedContent = prompt('내용을 수정하세요:', targetNote.content);
-  if (updatedContent === null) return;
-
-  const trimmedContent = updatedContent.trim();
-  if (!trimmedContent) {
-    alert('내용은 비워둘 수 없습니다!');
+  if (!trimmedTitle || !trimmedContent) {
+    alert('제목과 내용을 모두 입력해주세요!');
     return;
   }
 
   targetNote.title = trimmedTitle;
   targetNote.content = trimmedContent;
+  editingNoteId = null;
   saveData();
   renderNotes();
 }
@@ -310,6 +322,9 @@ function deleteNote(noteId) {
   const subCategory = appData[currentState.categoryKey].find(item => item.id === currentState.subId);
   if (!subCategory) return;
 
+  if (editingNoteId === noteId) {
+    editingNoteId = null;
+  }
   subCategory.notes = subCategory.notes.filter(note => note.id !== noteId);
   saveData();
   renderNotes();
@@ -329,22 +344,49 @@ function renderNotes() {
     ? `<p class="reorder-hint">💡 기록 카드를 길게 누른 뒤 위아래로 끌어 순서를 바꿀 수 있어요.</p>`
     : '';
 
-  listEl.innerHTML = hintHtml + subCategory.notes.map((note, idx) => `
-    <div class="note-card reorderable-item" data-reorder-type="note" data-index="${idx}">
-      <div class="note-card-header">
-        <span class="note-card-title">${escapeHtml(note.title)}</span>
-        <div class="btn-group">
-          <button type="button" class="edit-btn small" onclick="editNote(${note.id})">수정</button>
-          <button type="button" class="delete-btn" style="padding: 4px 8px; font-size: 0.75rem;" onclick="deleteNote(${note.id})">삭제</button>
+  listEl.innerHTML = hintHtml + subCategory.notes.map((note, idx) => {
+    // 수정 중인 카드는 원래 제목/내용 입력칸 형태로 표시
+    if (editingNoteId === note.id) {
+      return `
+        <div class="note-card" data-index="${idx}">
+          <input
+            type="text"
+            id="edit-note-title-${note.id}"
+            value="${escapeAttr(note.title)}"
+            placeholder="제목을 입력하세요"
+            style="width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem; font-family: inherit;"
+          />
+          <textarea
+            id="edit-note-content-${note.id}"
+            rows="4"
+            placeholder="내용을 입력하세요"
+            style="width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.92rem; font-family: inherit; resize: vertical; line-height: 1.5;"
+          >${escapeHtml(note.content)}</textarea>
+          <div class="btn-group" style="justify-content: flex-end;">
+            <button type="button" class="edit-btn small" onclick="saveEditedNote(${note.id})">저장</button>
+            <button type="button" class="delete-btn" style="padding: 4px 10px; font-size: 0.78rem;" onclick="cancelEditNote()">취소</button>
+          </div>
         </div>
+      `;
+    }
+
+    // 일반 보기 카드
+    return `
+      <div class="note-card reorderable-item" data-reorder-type="note" data-index="${idx}">
+        <div class="note-card-header">
+          <span class="note-card-title">${escapeHtml(note.title)}</span>
+          <div class="btn-group">
+            <button type="button" class="edit-btn small" onclick="editNote(${note.id})">수정</button>
+            <button type="button" class="delete-btn" style="padding: 4px 8px; font-size: 0.75rem;" onclick="deleteNote(${note.id})">삭제</button>
+          </div>
+        </div>
+        <div class="note-card-content">${escapeHtml(note.content)}</div>
       </div>
-      <div class="note-card-content">${escapeHtml(note.content)}</div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   bindLongPressEvents(listEl, 'note');
 }
-
 // ==========================================
 // 길게 눌러 순서 변경 (터치 + 마우스 동시 지원)
 // ==========================================
