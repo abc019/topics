@@ -380,7 +380,7 @@ function renderNotes() {
             <button type="button" class="delete-btn" style="padding: 4px 8px; font-size: 0.75rem;" onclick="deleteNote(${note.id})">삭제</button>
           </div>
         </div>
-        <div class="note-card-content">${escapeHtml(note.content)}</div>
+        <div class="note-card-content">${formatContentWithLinks(note.content)}</div>
       </div>
     `;
   }).join('');
@@ -627,6 +627,20 @@ function escapeHtml(str) {
     '"': '&quot;',
     "'": '&#39;'
   }[m]));
+}
+
+// 내용 중 http://, https:// 주소를 클릭 가능한 링크로 변환 (HTML 이스케이프 선적용으로 안전 유지)
+function formatContentWithLinks(str) {
+  if (!str) return '';
+  const escaped = escapeHtml(String(str));
+  return escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+    // 문장 끝 마침표·쉼표·괄호 등이 URL에 붙는 경우 분리
+    const match = url.match(/^(https?:\/\/[^\s<]+?)([.,!?;:)\]]*)$/);
+    const cleanUrl = match ? match[1] : url;
+    const trailing = match ? match[2] : '';
+    const safeHref = escapeAttr(cleanUrl);
+    return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" style="color: #4f46e5; text-decoration: underline; word-break: break-all;">${cleanUrl}</a>${trailing}`;
+  });
 }
 
 function escapeAttr(str) {
