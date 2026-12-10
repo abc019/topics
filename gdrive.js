@@ -42,7 +42,7 @@ function connectGoogleDrive() {
     alert('Google Cloud 클라이언트 ID를 gdrive.js에 먼저 입력해주세요!');
     return;
   }
-  tokenClient.requestAccessToken({ prompt: 'consent' });
+  tokenClient.requestAccessToken({ prompt: '' });
 }
 
 function updateDriveStatus(text) {
